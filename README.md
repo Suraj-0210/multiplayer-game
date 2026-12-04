@@ -1,6 +1,20 @@
-# Bitfront: Citadel
+# Bitfront
 
-A fast, Krunker-style multiplayer browser FPS built with [three.js](https://threejs.org/) and WebSockets.
+Two multiplayer browser games on one server, built with [three.js](https://threejs.org/) and WebSockets:
+
+| URL | Game |
+|---|---|
+| `/` | **Bitfront: Citadel**, a fast Krunker-style FPS |
+| `/racing/` | **Bitfront Racing**, an arcade kart racer on the *Lagoon Ring* circuit |
+
+## Bitfront Racing (`/racing/`)
+- 3-lap races for up to 12 players, with a grid, a 3-2-1 countdown, live positions, lap and best-lap times, and a results table.
+- Arcade handling: handbrake drifting (`Space`) charges **nitro** (`Shift`), long drifts give a mini-boost on release, yellow **boost pads** on the track, and grass slows you down.
+- Bot racers fill the grid when fewer than 6 people are racing. Players who join mid-race spectate the leader, then race the next round.
+- Private races with invite links, ping display, car-to-car bumping, and server-side lap validation (each sector must be passed, so no shortcuts).
+- Controls: `W/↑` gas · `S/↓` brake/reverse · `A D/← →` steer · `Space` drift · `Shift` nitro · `C` camera · `R` reset to track · `Tab` standings · `Esc` menu
+
+## Bitfront: Citadel (`/`)
 
 - **Map: Citadel**, an original two-site tactical layout: A and B sites, Mid courtyard, A Main / B Long, rafters, two spawns, and callouts shown on the HUD.
 - **Movement:** bunny hopping, air strafing, crouch and slide.
@@ -33,6 +47,9 @@ Open it in two browser tabs to play against yourself. `GET /stats` shows how man
 ## Files
 | File | What it does |
 |---|---|
+| `racing/index.html`, `racing/client.js` | Racing game: menu, HUD, rendering, car physics |
+| `racing/track.js` | Lagoon Ring circuit (spline), projection helpers, boost pads, grid |
+| `racing/sim.js` | Race logic: phases, lap counting, positions, bots |
 | `index.html` | Menu, HUD and styles |
 | `client.js` | Rendering, input, movement, shooting, effects, sound |
 | `shared/map.js` | The Citadel map grid, collision boxes, raycasts |

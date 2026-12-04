@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bitfront Racing — Lagoon Ring</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Russo+One&family=Rubik:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: arcade kart racer, loud and bright
+   IDEA: a TV race broadcast overlay on a blocky circuit
+   PICTURE: the live 3D track, full screen
+   COLOUR and TYPE: white HUD with heavy shadows, yellow accent, car colours; Russo One + Rubik
+   LAYOUT: standings top-left, lap + timer top-centre, minimap top-right, speedo + nitro bottom-right */
+:root{--acc:#ffcc33;--panel:rgba(12,14,20,.62);--red:#ff4d5a}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#111;font:16px/1.35 Rubik,system-ui,sans-serif;color:#fff;user-select:none;-webkit-user-select:none}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+.sh{text-shadow:0 2px 0 rgba(0,0,0,.55),0 0 6px rgba(0,0,0,.4)}
+.big{font-family:"Russo One",Rubik,sans-serif}
+#hud{position:fixed;inset:0;pointer-events:none;z-index:5;display:none}#hud.on{display:block}
+#pos{position:fixed;top:12px;left:16px;font-size:64px;line-height:1}
+#pos small{font-size:26px;opacity:.8}
+#stand{position:fixed;top:92px;left:16px;background:var(--panel);border-radius:8px;padding:6px 10px;min-width:200px;font-size:14px}
+#stand div{display:flex;gap:8px;align-items:center;padding:2px 0}
+#stand i{width:10px;height:10px;border-radius:3px;flex:none}
+#stand span:nth-child(2){flex:1}#stand .me{color:var(--acc)}
+#stand em{font-style:normal;opacity:.7;font-variant-numeric:tabular-nums}
+#top{position:fixed;top:12px;left:50%;transform:translateX(-50%);text-align:center}
+#lap{font-size:30px;background:var(--panel);border-radius:8px;padding:2px 16px;display:inline-block}
+#times{font-size:15px;margin-top:6px;font-variant-numeric:tabular-nums}
+#times b{color:var(--acc);font-weight:700}
+#sub{font-size:13px;margin-top:4px;opacity:.85}#ping.bad{color:var(--red)}
+#mini{position:fixed;top:12px;right:12px;width:200px;height:200px;border-radius:10px;background:var(--panel)}
+#speedo{position:fixed;right:22px;bottom:18px;text-align:right}
+#kmh{font-size:64px;line-height:1}#kmh small{font-size:20px;opacity:.75}
+#nitro{width:220px;height:14px;background:rgba(0,0,0,.5);border-radius:7px;overflow:hidden;margin-top:8px;margin-left:auto}
+#nitro i{display:block;height:100%;width:0;background:linear-gradient(90deg,#22d3ee,#a78bfa)}
+#nitroL{font-size:13px;opacity:.85;margin-top:3px}
+#center{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);font-size:clamp(54px,12vw,120px);text-align:center;pointer-events:none;z-index:6}
+#center.pop{animation:pop .9s ease-out}
+@keyframes pop{0%{transform:translate(-50%,-50%) scale(1.6);opacity:0}20%{opacity:1}100%{transform:translate(-50%,-50%) scale(1)}}
+#msg{position:fixed;left:50%;bottom:22%;transform:translateX(-50%);font-size:22px;text-align:center;opacity:0;transition:opacity .3s;white-space:nowrap}
+#msg span{color:var(--acc)}
+#banner{position:fixed;left:50%;bottom:30px;transform:translateX(-50%);background:var(--panel);border-radius:10px;padding:8px 16px;font-size:16px;display:none;text-align:center}
+#wrong{position:fixed;left:50%;top:22%;transform:translateX(-50%);font-size:34px;color:var(--red);display:none}
+#chat{position:fixed;left:16px;bottom:16px;width:min(360px,60vw);font-size:14px;display:flex;flex-direction:column;gap:2px}
+#chat div{background:rgba(0,0,0,.35);padding:2px 8px;border-radius:4px;animation:fade 8s forwards}
+#chat div b{color:var(--acc)}#chat .sys{color:#9fd3ff}
+@keyframes fade{0%,85%{opacity:1}100%{opacity:0}}
+.screen{position:fixed;inset:0;display:none;place-items:center;z-index:10;padding:16px;background:rgba(8,10,16,.55)}
+.screen.on{display:grid}
+.panel{background:rgba(16,19,28,.94);border-radius:16px;padding:22px 24px;width:min(780px,100%);max-height:92vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+h1{font-family:"Russo One",sans-serif;font-size:clamp(36px,7vw,60px);line-height:1;margin:0}
+h1 span{color:var(--acc)}
+.sub{opacity:.75;margin:6px 0 16px}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+input[type=text]{font:600 18px Rubik;padding:10px 14px;border-radius:10px;border:2px solid #333a4a;background:#0c0f16;color:#fff;flex:1;min-width:160px;min-height:48px}
+input:focus-visible,button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.play{font:24px "Russo One";background:var(--acc);color:#1b1400;border:0;border-radius:12px;padding:12px 40px;min-height:56px;cursor:pointer;box-shadow:0 5px 0 #b88a00}
+.play:active{transform:translateY(3px);box-shadow:0 2px 0 #b88a00}
+.ghost{font:600 16px Rubik;background:#2a3040;color:#fff;border:0;border-radius:10px;padding:10px 18px;min-height:44px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+.colors{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0}
+.sw{width:44px;height:44px;border-radius:10px;border:3px solid transparent;cursor:pointer;padding:0}
+.sw.sel{border-color:#fff;box-shadow:0 0 0 3px rgba(255,255,255,.25)}
+.rooms{margin-top:6px;padding:12px;border-radius:12px;background:#0c0f16;border:1px solid #262c3a}
+.rooms .row{gap:10px}#onlineCt{font-size:14px;opacity:.85;flex:1 1 100%}
+.chk{display:flex;align-items:center;gap:6px;font-size:14px;cursor:pointer}.chk input{width:18px;height:18px;accent-color:var(--acc)}
+.joinRow{display:flex;gap:8px;margin-left:auto}
+#codeIn{min-height:44px;font-size:16px;width:8.5em;flex:none;text-transform:uppercase;padding:8px 10px}
+#roomInfo{font-size:14px;margin-top:10px;display:none;align-items:center;gap:10px;flex-wrap:wrap}
+#roomInfo b{color:var(--acc);font-size:18px;letter-spacing:2px}
+#roomInfo code{background:#1a2030;padding:4px 8px;border-radius:6px;font-size:13px;user-select:text;-webkit-user-select:text;overflow-wrap:anywhere}
+#status{font-size:14px;margin-left:auto;opacity:.85}#status i{display:inline-block;width:9px;height:9px;border-radius:50%;background:#888;margin-right:6px}
+#status.on i{background:#4ade80}#status.off i{background:#f59e0b}
+.keys{font-size:13px;opacity:.7;margin-top:14px;line-height:1.8}
+kbd{background:#2a3040;border-radius:4px;padding:1px 6px;font:12px Rubik}
+table{width:100%;border-collapse:collapse;font-size:16px}
+th{text-align:left;font-size:13px;opacity:.6;padding:6px 8px;font-weight:500}
+td{padding:7px 8px;border-top:1px solid #262c3a}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.me td{color:var(--acc)}
+td i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:8px;vertical-align:-1px}
+#resS h2{font-family:"Russo One";margin:0 0 4px;font-size:30px}
+@media(max-width:700px){#stand{display:none}#mini{width:130px;height:130px}#kmh{font-size:44px}#nitro{width:150px}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">
+  <div id="pos" class="big sh">1<small>/1</small></div>
+  <div id="stand"></div>
+  <div id="top"><div id="lap" class="big sh">LAP 1/3</div><div id="times" class="sh"></div><div id="sub" class="sh"><span id="roomLbl"></span> <span id="ping"></span></div></div>
+  <canvas id="mini" width="400" height="400"></canvas>
+  <div id="speedo"><div id="kmh" class="big sh">0<small> km/h</small></div><div id="nitro"><i></i></div><div id="nitroL" class="sh">NITRO: drift to charge, <b>Shift</b> to fire</div></div>
+  <div id="msg" class="big sh"></div>
+  <div id="banner" class="sh"></div>
+  <div id="wrong" class="big sh">WRONG WAY</div>
+  <div id="chat"></div>
+</div>
+<div id="center" class="big sh"></div>
+
+<div class="screen on" id="menu">
+  <div class="panel">
+    <div class="row"><h1>BITFRONT <span>RACING</span></h1><div id="status"><i></i><span>Connecting…</span></div></div>
+    <p class="sub">3 laps of <b>Lagoon Ring</b>. Drift through corners to charge nitro, hit the yellow boost pads, and beat everyone to the flag.</p>
+    <div class="row"><input type="text" id="name" maxlength="16" placeholder="Your name" aria-label="Your name"><button class="play" id="playBtn">RACE</button></div>
+    <div class="colors" id="colors" aria-label="Car colour"></div>
+    <div class="rooms" id="rooms">
+      <div class="row">
+        <span id="onlineCt">Public races</span>
+        <button class="ghost" id="createBtn" type="button">Create private race</button>
+        <label class="chk"><input type="checkbox" id="botsChk" checked> with bots</label>
+        <span class="joinRow"><input type="text" id="codeIn" maxlength="8" placeholder="Room code" aria-label="Room code"><button class="ghost" id="joinBtn" type="button">Join</button></span>
+      </div>
+      <div id="roomInfo"></div>
+    </div>
+    <div class="keys"><kbd>W</kbd>/<kbd>↑</kbd> accelerate · <kbd>S</kbd>/<kbd>↓</kbd> brake &amp; reverse · <kbd>A D</kbd>/<kbd>← →</kbd> steer · <kbd>Space</kbd> handbrake drift · <kbd>Shift</kbd> nitro · <kbd>C</kbd> camera · <kbd>R</kbd> reset to track · <kbd>Tab</kbd> standings · <kbd>Esc</kbd> menu</div>
+    <p style="margin:14px 0 0"><a class="ghost" href="../">← Back to the shooter</a></p>
+  </div>
+</div>
+<div class="screen" id="resS"><div class="panel"><h2 id="resTitle">Results</h2><p class="sub" id="resSub"></p>
+  <table><thead><tr><th>#</th><th>Driver</th><th class="n">Time</th><th class="n">Best lap</th></tr></thead><tbody id="resBody"></tbody></table></div></div>
+<div class="screen" id="discon"><div class="panel" style="text-align:center"><h2 class="big">Disconnected</h2><p class="sub">Lost connection to the server.</p><button class="play" onclick="location.reload()">Reconnect</button></div></div>
+
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+</script>
+<script type="module" src="./client.js"></script>
+</body>
+</html>
