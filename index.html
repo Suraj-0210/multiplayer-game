@@ -2,547 +2,152 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Neo Paradise Crystal Run</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bitfront — Citadel</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Russo+One&family=Rubik:wght@500;700&display=swap" rel="stylesheet">
 <style>
-/* VOICE: playful island adventure
-   IDEA: a handheld game console overlay on a living 3D island
-   PICTURE: the island itself, full screen
-   COLOUR and TYPE: sky teal, sun yellow accent, deep ink panels; Fredoka
-   LAYOUT: full-bleed canvas, HUD corners, centred cards for start/end */
-:root{--ink:#0d2230;--sun:#ffd23f;--sea:#1fb5c9;--card:rgba(9,28,40,.86)}
+/* VOICE: loud, arcade, browser-FPS
+   IDEA: a chunky arcade cabinet HUD laid over a blocky arena
+   PICTURE: the live 3D map, full screen, behind everything
+   COLOUR and TYPE: white HUD text with heavy shadows, hot yellow accent, class colours; Russo One + Rubik
+   LAYOUT: minimap top-left, timer top-centre, board + killfeed top-right, HP bottom-left, ammo bottom-right */
+:root{--acc:#ffcc33;--panel:rgba(12,14,20,.62);--red:#ff4d5a}
 *{box-sizing:border-box;min-width:0}
-html,body{margin:0;height:100%;overflow:hidden;background:#8fd3e8;font:16px/1.4 Fredoka,system-ui,sans-serif;color:#fff;user-select:none;-webkit-user-select:none;touch-action:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#111;font:16px/1.35 Rubik,system-ui,sans-serif;color:#fff;user-select:none;-webkit-user-select:none}
 canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
-.hud{position:fixed;top:12px;left:12px;display:flex;gap:8px;flex-wrap:wrap;z-index:5;pointer-events:none}
-.pill{background:var(--card);border-radius:999px;padding:8px 16px;font-weight:700;font-size:18px;display:flex;gap:8px;align-items:center;box-shadow:0 4px 14px rgba(0,0,0,.25)}
-.pill b{color:var(--sun)}
-#mini{position:fixed;top:12px;right:12px;width:150px;height:150px;border-radius:50%;border:4px solid var(--card);background:#0d2230;z-index:5;box-shadow:0 4px 14px rgba(0,0,0,.3)}
-#toast{position:fixed;top:72px;left:50%;transform:translateX(-50%);background:var(--card);padding:8px 18px;border-radius:12px;font-weight:700;opacity:0;transition:opacity .3s;z-index:6;pointer-events:none;white-space:nowrap}
-#toast.on{opacity:1}
-.screen{position:fixed;inset:0;display:grid;place-items:center;z-index:10;background:radial-gradient(ellipse at center,rgba(9,28,40,.35),rgba(9,28,40,.75));padding:16px}
-.card{background:var(--card);border-radius:24px;padding:28px 30px;max-width:460px;width:100%;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.4)}
-.card h1{font-size:clamp(30px,6vw,44px);line-height:1.05;margin:0 0 8px;text-wrap:balance}
-.card h1 span{color:var(--sun)}
-.card p{margin:8px 0;color:#cfe7ef}
-.keys{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;text-align:left;margin:18px auto;max-width:300px;font-size:15px;color:#cfe7ef}
-kbd{background:#fff;color:var(--ink);border-radius:6px;padding:1px 7px;font:600 13px/1.6 Fredoka,sans-serif;white-space:nowrap}
-button{font:700 20px Fredoka,sans-serif;background:var(--sun);color:var(--ink);border:0;border-radius:16px;padding:12px 34px;min-height:48px;cursor:pointer;box-shadow:0 5px 0 #c99a00;margin-top:8px}
-button:active{transform:translateY(3px);box-shadow:0 2px 0 #c99a00}
-button:focus-visible{outline:3px solid #fff;outline-offset:3px}
-button[disabled]{opacity:.5;cursor:wait}
-.bar{height:8px;background:rgba(255,255,255,.15);border-radius:9px;overflow:hidden;margin:14px 0 4px}
-.bar i{display:block;height:100%;width:0;background:var(--sun);transition:width .2s}
-.hidden{display:none!important}
-#touch{position:fixed;inset:0;z-index:4;display:none}
-#stick{position:fixed;left:28px;bottom:28px;width:130px;height:130px;border-radius:50%;background:rgba(9,28,40,.4);border:3px solid rgba(255,255,255,.5);z-index:6;display:none}
-#knob{position:absolute;left:40px;top:40px;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.85)}
-.tbtn{position:fixed;z-index:6;border-radius:50%;width:76px;height:76px;padding:0;font-size:15px;display:none;margin:0;opacity:.9}
-#jumpBtn{right:28px;bottom:36px}
-#runBtn{right:120px;bottom:24px;width:62px;height:62px;background:#fff}
-#runBtn.on{background:var(--sea);color:#fff}
-.mobile #stick,.mobile .tbtn,.mobile #touch{display:block}
-.mobile .desk{display:none}
-@media(max-width:600px){#mini{width:104px;height:104px}.pill{font-size:15px;padding:6px 12px}}
+.sh{text-shadow:0 2px 0 rgba(0,0,0,.55),0 0 6px rgba(0,0,0,.4)}
+.big{font-family:"Russo One",Rubik,sans-serif}
+#hud{position:fixed;inset:0;pointer-events:none;z-index:5;display:none}
+#hud.on{display:block}
+/* crosshair */
+#cross{position:fixed;left:50%;top:50%;width:0;height:0}
+#cross i{position:absolute;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.6)}
+#cross .t,#cross .b{width:2px;height:9px;left:-1px}#cross .l,#cross .r{height:2px;width:9px;top:-1px}
+#cross .d{width:2px;height:2px;left:-1px;top:-1px}
+#hitm{position:fixed;left:50%;top:50%;width:26px;height:26px;margin:-13px;opacity:0;transition:opacity .12s}
+#hitm i{position:absolute;width:3px;height:10px;background:#fff;left:11.5px;top:-2px;transform-origin:1.5px 15px}
+#hitm.head i{background:var(--red)}
+/* top */
+#timer{position:fixed;top:12px;left:50%;transform:translateX(-50%);font-size:30px;padding:4px 18px;background:var(--panel);border-radius:8px}
+#mapBox{position:fixed;top:12px;left:12px}
+#mini{display:block;width:200px;height:150px;border-radius:8px;background:var(--panel);image-rendering:pixelated}
+#area{margin-top:6px;font-size:17px;color:var(--acc)}
+#lead{position:fixed;top:12px;right:12px;background:var(--panel);border-radius:8px;padding:8px 12px;min-width:190px;font-size:15px}
+#lead div{display:flex;justify-content:space-between;gap:14px}
+#lead .me{color:var(--acc)}
+#feed{position:fixed;top:12px;right:220px;display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+#feed div{background:var(--panel);padding:4px 10px;border-radius:6px;font-size:15px;white-space:nowrap;animation:fade 5s forwards}
+#feed .k{color:var(--acc)}#feed .v{color:#ff8a8a}#feed .w{opacity:.8;margin:0 6px}
+#feed .mine{outline:2px solid var(--acc)}
+@keyframes fade{0%,85%{opacity:1}100%{opacity:0}}
+/* bottom */
+#hpBox{position:fixed;left:16px;bottom:16px;width:min(300px,40vw)}
+#hpNum{font-size:40px;line-height:1}
+#hpBar{height:12px;background:rgba(0,0,0,.5);border-radius:6px;overflow:hidden;margin-top:6px}
+#hpBar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#4ade80,#a3e635);transition:width .15s}
+#hpBar i.low{background:linear-gradient(90deg,#ef4444,#f97316)}
+#ammoBox{position:fixed;right:20px;bottom:16px;text-align:right}
+#ammo{font-size:52px;line-height:1}#ammo small{font-size:24px;opacity:.7}
+#clsName{font-size:16px;opacity:.9}
+#reload{position:fixed;left:50%;top:58%;transform:translateX(-50%);font-size:18px;color:var(--acc);display:none}
+#killmsg{position:fixed;left:50%;bottom:24%;transform:translateX(-50%);text-align:center;font-size:24px;opacity:0;transition:opacity .25s}
+#killmsg b{color:var(--red)}#killmsg span{display:block;font-size:18px;color:var(--acc)}
+#chat{position:fixed;left:16px;bottom:110px;width:min(380px,60vw);font-size:14px;display:flex;flex-direction:column;gap:2px}
+#chat div{background:rgba(0,0,0,.35);padding:2px 8px;border-radius:4px;animation:fade 9s forwards}
+#chat div b{color:var(--acc)}#chat .sys{color:#9fd3ff}
+#chatIn{position:fixed;left:16px;bottom:80px;width:min(380px,60vw);font:15px Rubik;padding:6px 10px;border-radius:6px;border:0;background:rgba(0,0,0,.7);color:#fff;display:none;pointer-events:auto;outline:2px solid var(--acc)}
+#vig{position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 160px 40px rgba(255,0,0,.7);opacity:0;transition:opacity .25s;z-index:4}
+#dmgDir{position:fixed;left:50%;top:50%;width:220px;height:220px;margin:-110px;pointer-events:none;z-index:4;opacity:0;transition:opacity .4s}
+#dmgDir i{position:absolute;left:50%;top:0;width:34px;height:14px;margin-left:-17px;background:var(--red);clip-path:polygon(50% 0,100% 100%,0 100%)}
+#scope{position:fixed;inset:0;display:none;z-index:4;pointer-events:none;background:radial-gradient(circle at center,transparent 0,transparent 33vmin,#000 33.3vmin)}
+#scope:before,#scope:after{content:"";position:absolute;background:#000}
+#scope:before{left:0;right:0;top:50%;height:2px;margin-top:-1px}
+#scope:after{top:0;bottom:0;left:50%;width:2px;margin-left:-1px}
+#death{position:fixed;inset:0;display:none;place-items:center;z-index:6;background:rgba(120,0,0,.25);pointer-events:none;text-align:center}
+#death h2{font-size:44px;margin:0}#death p{font-size:20px;margin:6px 0}
+/* boards & menus */
+.screen{position:fixed;inset:0;display:none;place-items:center;z-index:10;padding:16px;background:rgba(8,10,16,.55)}
+.screen.on{display:grid}
+.panel{background:rgba(16,19,28,.94);border-radius:16px;padding:22px 24px;width:min(760px,100%);max-height:92vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+#menu .panel{width:min(820px,100%)}
+h1{font-family:"Russo One",sans-serif;font-size:clamp(38px,7vw,64px);line-height:1;margin:0;letter-spacing:1px}
+h1 span{color:var(--acc)}
+.sub{opacity:.75;margin:6px 0 16px}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+input[type=text]{font:600 18px Rubik;padding:10px 14px;border-radius:10px;border:2px solid #333a4a;background:#0c0f16;color:#fff;flex:1;min-width:160px;min-height:48px}
+input:focus-visible,button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.classes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:16px 0}
+.cls{border:3px solid #2a3040;background:#121722;border-radius:12px;padding:12px;cursor:pointer;color:#fff;text-align:left;font:inherit}
+.cls.sel{border-color:var(--c);background:#1a2030}
+.cls b{display:block;font-family:"Russo One";font-size:20px;color:var(--c)}
+.cls small{opacity:.7;display:block;min-height:2.6em}
+.stat{display:flex;align-items:center;gap:6px;font-size:12px;opacity:.85;margin-top:4px}
+.stat em{flex:1;height:6px;background:#2a3040;border-radius:3px;overflow:hidden;font-style:normal}
+.stat em u{display:block;height:100%;background:var(--c)}
+.play{font:24px "Russo One";background:var(--acc);color:#1b1400;border:0;border-radius:12px;padding:12px 44px;min-height:56px;cursor:pointer;box-shadow:0 5px 0 #b88a00}
+.play:active{transform:translateY(3px);box-shadow:0 2px 0 #b88a00}
+.ghost{font:600 16px Rubik;background:#2a3040;color:#fff;border:0;border-radius:10px;padding:10px 18px;min-height:44px;cursor:pointer}
+.settings{display:grid;grid-template-columns:auto minmax(0,1fr) 3em;gap:8px 12px;align-items:center;margin-top:14px;font-size:14px}
+.settings input{width:100%;accent-color:var(--acc)}
+#status{font-size:14px;margin-left:auto;opacity:.85}#status i{display:inline-block;width:9px;height:9px;border-radius:50%;background:#888;margin-right:6px}
+#status.on i{background:#4ade80}#status.off i{background:#f59e0b}
+.keys{font-size:13px;opacity:.7;margin-top:14px;line-height:1.7}
+kbd{background:#2a3040;border-radius:4px;padding:1px 6px;font:12px Rubik}
+table{width:100%;border-collapse:collapse;font-size:16px}
+th{text-align:left;font-size:13px;opacity:.6;padding:6px 8px;font-weight:500}
+td{padding:7px 8px;border-top:1px solid #262c3a}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+tr.me td{color:var(--acc)}
+#board h2,#endS h2{font-family:"Russo One";margin:0 0 10px;font-size:28px}
+#warn{font-size:13px;color:#f59e0b;margin-top:8px;display:none}
+@media(max-width:700px){.classes{grid-template-columns:repeat(2,minmax(0,1fr))}#feed{right:12px;top:auto;bottom:150px}#lead{display:none}#mini{width:140px;height:105px}}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
-<div class="hud" id="hud">
-  <div class="pill">💎 <b id="count">0</b>/<span id="total">12</span></div>
-  <div class="pill">⏱ <b id="time">3:00</b></div>
-</div>
-<canvas id="mini" width="300" height="300"></canvas>
-<div id="toast"></div>
-<div id="touch"></div>
-<div id="stick"><div id="knob"></div></div>
-<button class="tbtn" id="runBtn">RUN</button>
-<button class="tbtn" id="jumpBtn">JUMP</button>
+<div id="vig"></div>
+<div id="dmgDir"><i></i></div>
+<div id="scope"></div>
 
-<div class="screen" id="start">
-  <div class="card">
-    <h1>Neo Paradise<br><span>Crystal Run</span></h1>
-    <p>Explore the island and collect every glowing crystal before the clock runs out. Stay out of deep water!</p>
-    <div class="keys desk">
-      <kbd>W A S D</kbd><span>Move</span>
-      <kbd>Mouse</kbd><span>Look around (click to lock)</span>
-      <kbd>Shift</kbd><span>Sprint</span>
-      <kbd>Space</kbd><span>Jump</span>
-      <kbd>Esc</kbd><span>Release mouse / pause</span>
+<div id="hud">
+  <div id="cross"><i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i><i class="d"></i></div>
+  <div id="hitm"><i style="transform:rotate(45deg)"></i><i style="transform:rotate(135deg)"></i><i style="transform:rotate(225deg)"></i><i style="transform:rotate(315deg)"></i></div>
+  <div id="mapBox"><canvas id="mini" width="200" height="150"></canvas><div id="area" class="big sh"></div></div>
+  <div id="timer" class="big sh">6:00</div>
+  <div id="feed"></div>
+  <div id="lead"></div>
+  <div id="chat"></div>
+  <div id="hpBox"><div id="hpNum" class="big sh">100</div><div id="hpBar"><i></i></div></div>
+  <div id="ammoBox"><div id="ammo" class="big sh">30<small> / 30</small></div><div id="clsName" class="sh">Rifle</div></div>
+  <div id="reload" class="big sh">RELOADING</div>
+  <div id="killmsg" class="big sh"></div>
+</div>
+<input id="chatIn" maxlength="120" placeholder="Say something… (Enter to send, Esc to cancel)">
+
+<div id="death"><div><h2 class="big sh">ELIMINATED</h2><p class="sh" id="deathBy"></p><p class="sh" id="deathT"></p></div></div>
+
+<div class="screen on" id="menu">
+  <div class="panel">
+    <div class="row"><h1>BIT<span>FRONT</span></h1><div id="status"><i></i><span>Connecting…</span></div></div>
+    <p class="sub">Free-for-all on <b>Citadel</b>: two sites, one mid, no mercy. First to 30 kills or most kills in 6 minutes wins.</p>
+    <div class="row"><input type="text" id="name" maxlength="16" placeholder="Your name" aria-label="Your name"><button class="play" id="playBtn">PLAY</button></div>
+    <div class="classes" id="classes"></div>
+    <div class="settings">
+      <label for="sens">Mouse sensitivity</label><input type="range" id="sens" min="0.2" max="3" step="0.05"><span id="sensV"></span>
+      <label for="fov">Field of view</label><input type="range" id="fov" min="60" max="110" step="1"><span id="fovV"></span>
+      <label for="vol">Volume</label><input type="range" id="vol" min="0" max="1" step="0.05"><span id="volV"></span>
     </div>
-    <p class="mobile-only" id="mobHint" style="display:none">Left stick to move · drag right side to look</p>
-    <div class="bar"><i id="load"></i></div>
-    <p id="loadTxt" style="font-size:14px">Loading island…</p>
-    <button id="playBtn" disabled>Play</button>
-    <p id="best" style="font-size:14px"></p>
+    <div id="warn">This game needs a mouse and keyboard.</div>
+    <div class="keys"><kbd>WASD</kbd> move · <kbd>Space</kbd> jump (hold to bunny hop) · <kbd>Shift</kbd>/<kbd>C</kbd> crouch, slide while running · <kbd>LMB</kbd> shoot · <kbd>RMB</kbd> aim · <kbd>R</kbd> reload · <kbd>Tab</kbd> scores · <kbd>Enter</kbd> chat · <kbd>Esc</kbd> menu</div>
   </div>
 </div>
-<div class="screen hidden" id="end">
-  <div class="card">
-    <h1 id="endTitle">You did it!</h1>
-    <p id="endTxt"></p>
-    <button id="againBtn">Play again</button>
-  </div>
-</div>
-<div class="screen hidden" id="pause">
-  <div class="card"><h1>Paused</h1><button id="resumeBtn">Resume</button></div>
-</div>
+<div class="screen" id="board"><div class="panel"><h2>Scoreboard</h2><table><thead><tr><th>#</th><th>Player</th><th>Class</th><th class="n">K</th><th class="n">D</th><th class="n">Score</th></tr></thead><tbody id="boardBody"></tbody></table></div></div>
+<div class="screen" id="endS"><div class="panel"><h2 id="endTitle">Match over</h2><p id="endSub" class="sub"></p><table><thead><tr><th>#</th><th>Player</th><th class="n">K</th><th class="n">D</th><th class="n">Score</th></tr></thead><tbody id="endBody"></tbody></table></div></div>
+<div class="screen" id="discon"><div class="panel" style="text-align:center"><h2 class="big">Disconnected</h2><p class="sub">Lost connection to the server.</p><button class="play" onclick="location.reload()">Reconnect</button></div></div>
 
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
 </script>
-<script type="module">
-import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-
-const $ = id => document.getElementById(id);
-const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
-if (isTouch) { document.body.classList.add('mobile'); $('mobHint').style.display = 'block'; }
-
-// ---------- settings ----------
-const TOTAL = 12, TIME_LIMIT = 180;
-const P = { height: 0.5, radius: 0.16, walk: 3.2, run: 6, jump: 4.6, gravity: 13, step: 0.22 };
-$('total').textContent = TOTAL;
-let best = null; try { best = +localStorage.getItem('npcr-best') || null; } catch {}
-const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-if (best) $('best').textContent = `Best time: ${fmt(best)}`;
-
-// ---------- renderer / scene ----------
-const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-renderer.setSize(innerWidth, innerHeight);
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-
-const scene = new THREE.Scene();
-const SKY = new THREE.Color('#9fdcf0');
-scene.background = SKY;
-scene.fog = new THREE.Fog(SKY, 40, 150);
-const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.05, 400);
-
-scene.add(new THREE.HemisphereLight('#dff6ff', '#5b6b3a', 1.4));
-const sun = new THREE.DirectionalLight('#fff3d6', 2.4);
-sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { left: -18, right: 18, top: 18, bottom: -18, near: 1, far: 120 });
-sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.03;
-scene.add(sun, sun.target);
-
-// ---------- player model (built from primitives) ----------
-const player = new THREE.Group();
-const skin = new THREE.MeshStandardMaterial({ color: '#ffcf9e', roughness: .7 });
-const shirt = new THREE.MeshStandardMaterial({ color: '#ff5a5f', roughness: .6 });
-const pants = new THREE.MeshStandardMaterial({ color: '#2b4c7e', roughness: .8 });
-const dark = new THREE.MeshStandardMaterial({ color: '#1b1b1b' });
-const H = P.height;
-const body = new THREE.Mesh(new THREE.CapsuleGeometry(H * .2, H * .28, 6, 12), shirt); body.position.y = H * .52;
-const head = new THREE.Mesh(new THREE.SphereGeometry(H * .17, 16, 12), skin); head.position.y = H * .87;
-const cap = new THREE.Mesh(new THREE.SphereGeometry(H * .175, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#ffd23f' }));
-cap.position.y = H * .89;
-const eyeG = new THREE.SphereGeometry(H * .025, 8, 6);
-const eyeL = new THREE.Mesh(eyeG, dark), eyeR = new THREE.Mesh(eyeG, dark);
-eyeL.position.set(-H * .06, H * .88, H * .155); eyeR.position.set(H * .06, H * .88, H * .155);
-const legG = new THREE.CapsuleGeometry(H * .07, H * .18, 4, 8); legG.translate(0, -H * .16, 0);
-const legL = new THREE.Mesh(legG, pants), legR = new THREE.Mesh(legG, pants);
-legL.position.set(-H * .08, H * .3, 0); legR.position.set(H * .08, H * .3, 0);
-const armG = new THREE.CapsuleGeometry(H * .055, H * .2, 4, 8); armG.translate(0, -H * .13, 0);
-const armL = new THREE.Mesh(armG, skin), armR = new THREE.Mesh(armG, skin);
-armL.position.set(-H * .25, H * .68, 0); armR.position.set(H * .25, H * .68, 0);
-const pack = new THREE.Mesh(new THREE.BoxGeometry(H * .26, H * .3, H * .12), new THREE.MeshStandardMaterial({ color: '#3fae5a' }));
-pack.position.set(0, H * .56, -H * .2);
-player.add(body, head, cap, eyeL, eyeR, legL, legR, armL, armR, pack);
-player.traverse(o => { if (o.isMesh) o.castShadow = true; });
-scene.add(player);
-
-// ---------- world state ----------
-const colliders = [];          // meshes we walk on / bump into
-let waterMesh = null, waterLevel = -Infinity, waterMap = null;
-const bounds = new THREE.Box3();
-const ray = new THREE.Raycaster();
-const DOWN = new THREE.Vector3(0, -1, 0);
-const crystals = [];
-let spawn = new THREE.Vector3();
-let lastSafe = new THREE.Vector3();
-
-function groundAt(x, z, fromY) {
-  ray.set(new THREE.Vector3(x, fromY, z), DOWN); ray.far = fromY - bounds.min.y + 5;
-  const h = ray.intersectObjects(colliders, false)[0];
-  return h ? { y: h.point.y, n: h.face ? h.face.normal.clone().transformDirection(h.object.matrixWorld) : DOWN, obj: h.object } : null;
-}
-
-// ---------- load the island ----------
-function onModel(gltf) {
-  const root = gltf.scene;
-  root.traverse(o => {
-    if (o.name === 'Cube') o.visible = false;   // stray default cube from Blender
-  });
-  scene.add(root);
-  root.updateMatrixWorld(true);
-  root.traverse(o => {
-    if (!o.isMesh || !o.visible) return;
-    let isWater = false; for (let p = o; p; p = p.parent) if (/water/i.test(p.name)) isWater = true;
-    if (isWater) {
-      waterMesh = o;
-      const m = o.material;
-      m.transparent = true; m.opacity = .82; m.depthWrite = false;
-      if (m.color) m.color.lerp(new THREE.Color('#3ec6e0'), .35);
-      waterMap = m.map || null;
-      if (waterMap) { waterMap.wrapS = waterMap.wrapT = THREE.RepeatWrapping; }
-      o.receiveShadow = true;
-      const b = new THREE.Box3().setFromObject(o);
-      waterLevel = (b.min.y + b.max.y) / 2;
-    } else {
-      o.castShadow = true; o.receiveShadow = true;
-      o.material.side = THREE.DoubleSide;
-      colliders.push(o);
-      bounds.expandByObject(o);
-    }
-  });
-  setup();
-}
-new GLTFLoader().load('model.glb', onModel,
-  e => { if (e.total) $('load').style.width = (e.loaded / e.total * 100) + '%'; },
-  err => { $('loadTxt').textContent = 'Could not load model.glb: ' + (err.message || err); });
-
-function sampleSpot(minDist, list, tries = 400) {
-  const sx = bounds.max.x - bounds.min.x, sz = bounds.max.z - bounds.min.z;
-  for (let i = 0; i < tries; i++) {
-    const x = bounds.min.x + sx * (.08 + Math.random() * .84);
-    const z = bounds.min.z + sz * (.08 + Math.random() * .84);
-    const g = groundAt(x, z, bounds.max.y + 5);
-    if (!g || g.n.y < .8 || g.y < waterLevel + .15) continue;
-    if (/Building|RockWall/i.test(g.obj.parent?.name || '')) continue;
-    const p = new THREE.Vector3(x, g.y, z);
-    if (list.some(q => q.distanceTo(p) < minDist)) continue;
-    return p;
-  }
-  return null;
-}
-
-function setup() {
-  // spawn: walkable ground nearest the island centre
-  const c = bounds.getCenter(new THREE.Vector3());
-  let bestSpot = null, bestD = Infinity;
-  for (let i = 0; i < 300; i++) {
-    const p = sampleSpot(0, []); if (!p) continue;
-    const d = Math.hypot(p.x - c.x, p.z - c.z); if (d < bestD) { bestD = d; bestSpot = p; }
-  }
-  spawn.copy(bestSpot || c);
-  buildMinimap();
-  $('load').style.width = '100%';
-  $('loadTxt').textContent = 'Island ready!';
-  $('playBtn').disabled = false;
-  resetGame();
-  requestAnimationFrame(loop);
-}
-
-// ---------- crystals ----------
-const crystalGeo = new THREE.OctahedronGeometry(.18, 0);
-const beamGeo = new THREE.CylinderGeometry(.03, .03, 14, 6, 1, true); beamGeo.translate(0, 7, 0);
-function makeCrystal(p) {
-  const hue = Math.random();
-  const col = new THREE.Color().setHSL(hue, .9, .6);
-  const g = new THREE.Group();
-  const gem = new THREE.Mesh(crystalGeo, new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 1.6, roughness: .2, metalness: .1, flatShading: true }));
-  gem.scale.y = 1.6; gem.castShadow = true;
-  const beam = new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .28, depthWrite: false, fog: false }));
-  g.add(gem, beam);
-  g.position.copy(p); g.userData = { gem, base: p.y + .45, phase: Math.random() * 6, col };
-  scene.add(g);
-  return g;
-}
-
-// ---------- particles for pickup ----------
-const bursts = [];
-function burst(pos, col) {
-  const n = 24, geo = new THREE.BufferGeometry(), arr = new Float32Array(n * 3), vel = [];
-  for (let i = 0; i < n; i++) { arr.set([pos.x, pos.y, pos.z], i * 3); vel.push(new THREE.Vector3((Math.random() - .5) * 4, Math.random() * 4 + 1, (Math.random() - .5) * 4)); }
-  geo.setAttribute('position', new THREE.BufferAttribute(arr, 3));
-  const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color: col, size: .09, transparent: true }));
-  scene.add(pts); bursts.push({ pts, vel, life: 1 });
-}
-
-// ---------- audio ----------
-let actx = null;
-function beep(freqs, dur = .12, type = 'triangle', vol = .15) {
-  if (!actx) return;
-  freqs.forEach((f, i) => {
-    const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime + i * dur * .8;
-    o.type = type; o.frequency.value = f; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur * 1.6);
-    o.connect(g).connect(actx.destination); o.start(t); o.stop(t + dur * 1.7);
-  });
-}
-
-// ---------- game state ----------
-const st = { running: false, paused: false, got: 0, time: TIME_LIMIT, vel: new THREE.Vector3(), onGround: false, yaw: Math.PI, pitch: .35, dist: 3.2, walkT: 0, faceYaw: 0 };
-function resetGame() {
-  crystals.splice(0).forEach(c => scene.remove(c));
-  const pts = [spawn.clone()];
-  for (let i = 0; i < TOTAL; i++) {
-    const p = sampleSpot(9, pts) || sampleSpot(4, pts) || sampleSpot(0, pts);
-    if (p) { pts.push(p); crystals.push(makeCrystal(p)); }
-  }
-  $('total').textContent = crystals.length;
-  player.position.copy(spawn); lastSafe.copy(spawn);
-  st.vel.set(0, 0, 0); st.got = 0; st.time = TIME_LIMIT;
-  $('count').textContent = 0; $('time').textContent = fmt(st.time);
-}
-function startGame() {
-  if (!actx) try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch {}
-  ['start', 'end', 'pause'].forEach(id => $(id).classList.add('hidden'));
-  st.running = true; st.paused = false;
-  if (!isTouch) renderer.domElement.requestPointerLock?.()?.catch?.(() => {});
-}
-$('playBtn').onclick = startGame;
-$('againBtn').onclick = () => { resetGame(); startGame(); };
-$('resumeBtn').onclick = startGame;
-function endGame(win) {
-  st.running = false; document.exitPointerLock?.();
-  const used = TIME_LIMIT - st.time;
-  if (win) {
-    let rec = '';
-    if (!best || used < best) { best = used; rec = ' New best time!'; try { localStorage.setItem('npcr-best', used); } catch {} }
-    $('endTitle').innerHTML = 'All crystals <span>found!</span>';
-    $('endTxt').textContent = `You cleared Neo Paradise in ${fmt(used)}.${rec}`;
-    beep([523, 659, 784, 1046], .15);
-  } else {
-    $('endTitle').innerHTML = "Time's <span>up!</span>";
-    $('endTxt').textContent = `You found ${st.got} of ${crystals.length} crystals. Try again?`;
-    beep([392, 330, 262], .2, 'sine');
-  }
-  $('best').textContent = best ? `Best time: ${fmt(best)}` : '';
-  $('end').classList.remove('hidden');
-}
-let toastT;
-function toast(msg) { $('toast').textContent = msg; $('toast').classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('on'), 1600); }
-
-// ---------- input ----------
-const keys = {};
-addEventListener('keydown', e => {
-  keys[e.code] = true;
-  if (e.code === 'Space') e.preventDefault();
-  if (e.code === 'Escape' && st.running) pauseGame();
-});
-addEventListener('keyup', e => keys[e.code] = false);
-addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
-function pauseGame() { if (!st.running) return; st.running = false; st.paused = true; $('pause').classList.remove('hidden'); }
-document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && st.running && !isTouch) pauseGame(); });
-renderer.domElement.addEventListener('click', () => { if (st.running && !isTouch && !document.pointerLockElement) renderer.domElement.requestPointerLock?.()?.catch?.(() => {}); });
-let drag = null;
-addEventListener('mousemove', e => {
-  if (!st.running || isTouch) return;
-  if (document.pointerLockElement) look(e.movementX, e.movementY);
-  else if (drag) { look(e.clientX - drag.x, e.clientY - drag.y); drag = { x: e.clientX, y: e.clientY }; }
-});
-renderer.domElement.addEventListener('mousedown', e => { drag = { x: e.clientX, y: e.clientY }; });
-addEventListener('mouseup', () => drag = null);
-addEventListener('wheel', e => { st.dist = THREE.MathUtils.clamp(st.dist + e.deltaY * .003, 1.4, 7); }, { passive: true });
-function look(dx, dy) { st.yaw -= dx * .0035; st.pitch = THREE.MathUtils.clamp(st.pitch + dy * .0035, -.35, 1.2); }
-
-// touch: joystick + look area
-const joy = { id: null, x: 0, y: 0, cx: 0, cy: 0 }, lookT = { id: null, x: 0, y: 0 };
-let runToggle = false, jumpPress = false;
-const stick = $('stick'), knob = $('knob');
-stick.addEventListener('touchstart', e => { const t = e.changedTouches[0], r = stick.getBoundingClientRect(); joy.id = t.identifier; joy.cx = r.left + r.width / 2; joy.cy = r.top + r.height / 2; moveJoy(t); e.preventDefault(); }, { passive: false });
-function moveJoy(t) {
-  let dx = t.clientX - joy.cx, dy = t.clientY - joy.cy; const d = Math.hypot(dx, dy), m = 50;
-  if (d > m) { dx *= m / d; dy *= m / d; }
-  joy.x = dx / m; joy.y = dy / m; knob.style.transform = `translate(${dx}px,${dy}px)`;
-}
-$('touch').addEventListener('touchstart', e => { const t = e.changedTouches[0]; lookT.id = t.identifier; lookT.x = t.clientX; lookT.y = t.clientY; }, { passive: true });
-addEventListener('touchmove', e => {
-  for (const t of e.changedTouches) {
-    if (t.identifier === joy.id) moveJoy(t);
-    else if (t.identifier === lookT.id) { if (st.running) look((t.clientX - lookT.x) * 1.6, (t.clientY - lookT.y) * 1.6); lookT.x = t.clientX; lookT.y = t.clientY; }
-  }
-  e.preventDefault();
-}, { passive: false });
-addEventListener('touchend', e => {
-  for (const t of e.changedTouches) {
-    if (t.identifier === joy.id) { joy.id = null; joy.x = joy.y = 0; knob.style.transform = ''; }
-    if (t.identifier === lookT.id) lookT.id = null;
-  }
-});
-$('jumpBtn').addEventListener('touchstart', e => { jumpPress = true; e.preventDefault(); }, { passive: false });
-$('runBtn').addEventListener('touchstart', e => { runToggle = !runToggle; $('runBtn').classList.toggle('on', runToggle); e.preventDefault(); }, { passive: false });
-
-// ---------- minimap ----------
-const mini = $('mini'), mctx = mini.getContext('2d'); let miniBg = null;
-function buildMinimap() {
-  const size = 512, rt = new THREE.WebGLRenderTarget(size, size);
-  const ext = Math.max(bounds.max.x - bounds.min.x, bounds.max.z - bounds.min.z) / 2;
-  const c = bounds.getCenter(new THREE.Vector3());
-  const oc = new THREE.OrthographicCamera(-ext, ext, ext, -ext, .1, 500);
-  oc.position.set(c.x, bounds.max.y + 50, c.z); oc.up.set(0, 0, -1); oc.lookAt(c.x, 0, c.z);
-  player.visible = false; const f = scene.fog; scene.fog = null;
-  renderer.setRenderTarget(rt); renderer.render(scene, oc); renderer.setRenderTarget(null);
-  scene.fog = f; player.visible = true;
-  const px = new Uint8Array(size * size * 4); renderer.readRenderTargetPixels(rt, 0, 0, size, size, px);
-  const cv = document.createElement('canvas'); cv.width = cv.height = size;
-  const id = cv.getContext('2d').createImageData(size, size);
-  for (let y = 0; y < size; y++) id.data.set(px.subarray((size - 1 - y) * size * 4, (size - y) * size * 4), y * size * 4);
-  cv.getContext('2d').putImageData(id, 0, 0); miniBg = { cv, ext, c }; rt.dispose();
-}
-function drawMinimap() {
-  if (!miniBg) return;
-  const W = mini.width, R = 40; // metres shown radius
-  const { cv, ext, c } = miniBg, s = cv.width / (2 * ext);
-  mctx.save(); mctx.clearRect(0, 0, W, W);
-  mctx.beginPath(); mctx.arc(W / 2, W / 2, W / 2, 0, 7); mctx.clip();
-  mctx.fillStyle = '#2a7f97'; mctx.fillRect(0, 0, W, W);
-  const k = W / (2 * R);
-  mctx.translate(W / 2, W / 2); mctx.rotate(st.yaw - Math.PI); mctx.scale(k, k);
-  mctx.translate(-(player.position.x - c.x), -(player.position.z - c.z));
-  mctx.drawImage(cv, -ext, -ext, 2 * ext, 2 * ext);
-  for (const g of crystals) {
-    if (!g.visible) continue;
-    mctx.fillStyle = '#' + g.userData.col.getHexString();
-    mctx.beginPath(); mctx.arc(g.position.x - c.x, g.position.z - c.z, 1.6, 0, 7); mctx.fill();
-    mctx.lineWidth = .5; mctx.strokeStyle = '#fff'; mctx.stroke();
-  }
-  mctx.restore();
-  // player arrow (always pointing up = camera forward)
-  mctx.save(); mctx.translate(W / 2, W / 2); mctx.rotate(-(st.faceYaw - st.yaw) );
-  mctx.fillStyle = '#ffd23f'; mctx.strokeStyle = '#0d2230'; mctx.lineWidth = 3;
-  mctx.beginPath(); mctx.moveTo(0, -14); mctx.lineTo(10, 10); mctx.lineTo(0, 4); mctx.lineTo(-10, 10); mctx.closePath(); mctx.fill(); mctx.stroke();
-  mctx.restore();
-}
-
-// ---------- physics ----------
-const tmp = new THREE.Vector3(), fwd = new THREE.Vector3(), right = new THREE.Vector3(), move = new THREE.Vector3();
-function wallBlock(pos, dir, dist) {
-  // cast at knee and chest height; returns hit normal if blocked
-  for (const h of [P.step + .04, P.height * .75]) {
-    ray.set(tmp.set(pos.x, pos.y + h, pos.z), dir); ray.far = dist + P.radius;
-    const hit = ray.intersectObjects(colliders, false)[0];
-    if (hit) { const n = hit.face.normal.clone().transformDirection(hit.object.matrixWorld); n.y = 0; if (n.lengthSq() < 1e-4) n.copy(dir).negate(); return n.normalize(); }
-  }
-  return null;
-}
-function update(dt) {
-  // timer
-  st.time -= dt; if (st.time <= 0) { st.time = 0; $('time').textContent = fmt(0); endGame(false); return; }
-  $('time').textContent = fmt(st.time);
-
-  // input -> desired horizontal move
-  let ix = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joy.x;
-  let iz = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - joy.y;
-  const mag = Math.min(1, Math.hypot(ix, iz));
-  fwd.set(-Math.sin(st.yaw), 0, -Math.cos(st.yaw)); right.set(-fwd.z, 0, fwd.x);
-  move.set(0, 0, 0).addScaledVector(fwd, iz).addScaledVector(right, ix);
-  if (move.lengthSq() > 0) move.normalize().multiplyScalar(mag);
-  const running = keys.ShiftLeft || keys.ShiftRight || runToggle;
-  let speed = (running ? P.run : P.walk);
-  const inWater = player.position.y < waterLevel - .02;
-  if (inWater) speed *= .5;
-  move.multiplyScalar(speed * dt);
-
-  // horizontal collision with sliding
-  const len = move.length();
-  if (len > 0) {
-    const dir = move.clone().normalize();
-    const n = wallBlock(player.position, dir, len);
-    if (n) {
-      move.addScaledVector(n, -move.dot(n));
-      const l2 = move.length();
-      if (l2 > 1e-5 && wallBlock(player.position, move.clone().normalize(), l2)) move.set(0, 0, 0);
-    }
-    st.faceYaw = Math.atan2(dir.x, dir.z);
-  }
-  // reject moving onto too-steep ground / off the world edge
-  const nx = player.position.x + move.x, nz = player.position.z + move.z;
-  const g2 = groundAt(nx, nz, player.position.y + P.step + .05);
-  if (!g2 || (g2.n.y < .45 && g2.y > player.position.y + .02)) { move.set(0, 0, 0); }
-  player.position.x += move.x; player.position.z += move.z;
-
-  // vertical
-  if ((keys.Space || jumpPress) && st.onGround) { st.vel.y = P.jump; st.onGround = false; beep([440, 660], .06, 'square', .04); }
-  jumpPress = false;
-  st.vel.y -= P.gravity * dt;
-  player.position.y += st.vel.y * dt;
-  const g = groundAt(player.position.x, player.position.z, player.position.y + P.step + Math.max(0, st.vel.y * dt));
-  if (g && player.position.y <= g.y + .01) {
-    player.position.y = g.y; st.vel.y = 0; st.onGround = true;
-    if (g.y > waterLevel + .05) lastSafe.copy(player.position);
-  } else if (g && st.onGround && player.position.y - g.y < P.step && st.vel.y <= 0) {
-    player.position.y = g.y; st.vel.y = 0;                     // stick to slopes going down
-  } else st.onGround = false;
-
-  // fell off / drowned
-  if (player.position.y < bounds.min.y - 3 || player.position.y < waterLevel - P.height * .55) {
-    toast('Splash! Back to dry land'); beep([300, 200], .15, 'sine');
-    player.position.copy(lastSafe); player.position.y += .3; st.vel.set(0, 0, 0);
-  }
-
-  // walk animation
-  const moving = len > 0 && st.onGround;
-  st.walkT += moving ? dt * (running ? 14 : 9) : 0;
-  const sw = moving ? Math.sin(st.walkT) * .7 : 0;
-  legL.rotation.x = sw; legR.rotation.x = -sw; armL.rotation.x = -sw * .8; armR.rotation.x = sw * .8;
-  if (!st.onGround) { legL.rotation.x = .5; legR.rotation.x = -.3; armL.rotation.x = armR.rotation.x = -2.4; }
-  body.position.y = H * .52 + (moving ? Math.abs(Math.cos(st.walkT)) * .02 : 0);
-  let dy = st.faceYaw - player.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
-  player.rotation.y += dy * Math.min(1, dt * 12);
-
-  // pickups
-  for (const c of crystals) {
-    if (!c.visible) continue;
-    tmp.copy(c.position); tmp.y = c.userData.base;
-    if (tmp.distanceTo(player.position.clone().setY(player.position.y + H * .5)) < .55) {
-      c.visible = false; st.got++; $('count').textContent = st.got;
-      burst(tmp, c.userData.col); beep([880 + st.got * 30, 1320 + st.got * 30], .09);
-      const left = crystals.length - st.got;
-      toast(left ? `${left} crystal${left > 1 ? 's' : ''} left` : 'All crystals!');
-      if (!left) { endGame(true); return; }
-    }
-  }
-}
-
-// ---------- camera ----------
-const camTarget = new THREE.Vector3(), camWant = new THREE.Vector3();
-function updateCamera(dt, snap) {
-  camTarget.copy(player.position); camTarget.y += H * .85;
-  const cp = Math.cos(st.pitch);
-  camWant.set(Math.sin(st.yaw) * cp, Math.sin(st.pitch), Math.cos(st.yaw) * cp);
-  let d = st.dist;
-  ray.set(camTarget, camWant); ray.far = d;
-  const hit = ray.intersectObjects(colliders, false)[0];
-  if (hit) d = Math.max(.4, hit.distance - .15);
-  camWant.multiplyScalar(d).add(camTarget);
-  if (snap) camera.position.copy(camWant); else camera.position.lerp(camWant, Math.min(1, dt * 12));
-  camera.lookAt(camTarget);
-  sun.position.copy(player.position).add(tmp.set(20, 35, 12)); sun.target.position.copy(player.position);
-}
-
-// ---------- loop ----------
-const clock = new THREE.Clock(); let t = 0, first = true;
-function loop() {
-  const dt = Math.min(clock.getDelta(), 1 / 30); t += dt;
-  if (st.running) update(dt);
-  else if (!st.paused) st.yaw += dt * .15;             // idle orbit on title screen
-  for (const c of crystals) {
-    const u = c.userData; u.gem.rotation.y += dt * 1.8;
-    u.gem.position.y = .45 + Math.sin(t * 2 + u.phase) * .08;
-  }
-  for (let i = bursts.length - 1; i >= 0; i--) {
-    const b = bursts[i], a = b.pts.geometry.attributes.position;
-    b.life -= dt * 1.3; b.pts.material.opacity = Math.max(0, b.life);
-    for (let j = 0; j < b.vel.length; j++) { b.vel[j].y -= 9 * dt; a.setXYZ(j, a.getX(j) + b.vel[j].x * dt, a.getY(j) + b.vel[j].y * dt, a.getZ(j) + b.vel[j].z * dt); }
-    a.needsUpdate = true;
-    if (b.life <= 0) { scene.remove(b.pts); bursts.splice(i, 1); }
-  }
-  if (waterMap) { waterMap.offset.x += dt * .01; waterMap.offset.y += dt * .006; }
-  updateCamera(dt, first); first = false;
-  renderer.render(scene, camera);
-  drawMinimap();
-  requestAnimationFrame(loop);
-}
-addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
-window.__game = { st, player, crystals, keys, spawn, bounds, get waterLevel() { return waterLevel; } };
-</script>
+<script type="module" src="./client.js"></script>
 </body>
 </html>

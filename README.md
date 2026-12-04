@@ -1,25 +1,37 @@
-# Neo Paradise Crystal Run
+# Bitfront: Citadel
 
-A third-person 3D browser game built with [three.js](https://threejs.org/). Explore the Neo Paradise island (`model.glb`) and collect all 12 glowing crystals before the 3-minute timer runs out.
+A fast, Krunker-style multiplayer browser FPS built with [three.js](https://threejs.org/) and WebSockets.
 
-## Play
-Open the GitHub Pages site for this repo, or run it locally:
+- **Map: Citadel**, an original two-site tactical layout: A and B sites, Mid courtyard, A Main / B Long, rafters, two spawns, and callouts shown on the HUD.
+- **Movement:** bunny hopping, air strafing, crouch and slide.
+- **Classes:** Rifle, Sniper (with scope), SMG, Shotgun.
+- **Game rules:** free-for-all, first to 30 kills or the most kills in 6 minutes wins. Respawns, spawn protection, health regen, killfeed, scoreboard (Tab), chat (Enter), minimap.
+- **Bots** fill the lobby when fewer than 6 people are playing.
+- **Offline practice:** if no server is reachable (e.g. GitHub Pages or `?offline`), the game runs the match in your browser against bots.
 
+## Run locally
 ```bash
-npx serve .        # or: python -m http.server 8000
+npm install
+npm start          # http://localhost:3000
 ```
+Open it in two browser tabs to play against yourself.
 
-Then open http://localhost:8000 (opening `index.html` directly from disk won't work because browsers block loading `model.glb` over `file://`).
+## Deploy on Render (multiplayer)
+1. Render dashboard → **New +** → **Web Service** → pick this repo.
+2. Runtime **Node**, Build Command `npm install`, Start Command `npm start`, plan **Free**.
+3. Deploy. Share the `onrender.com` link with friends.
+
+(`render.yaml` is included, so **New + → Blueprint** also works.) A **Static Site** deploy works too, but only in offline/bots mode.
 
 ## Controls
-| Desktop | Mobile |
-|---|---|
-| WASD / arrows: move | Left joystick: move |
-| Mouse: look (click to lock) | Drag right side: look |
-| Shift: sprint | RUN button |
-| Space: jump | JUMP button |
-| Scroll: zoom, Esc: pause | |
+`WASD` move · `Space` jump (hold to bunny hop) · `Shift`/`C` crouch, slide while running · `LMB` shoot · `RMB` aim · `R` reload · `Tab` scores · `Enter` chat · `Esc` menu
 
 ## Files
-- `index.html`: the whole game (three.js loaded from jsDelivr CDN)
-- `model.glb`: the island map
+| File | What it does |
+|---|---|
+| `index.html` | Menu, HUD and styles |
+| `client.js` | Rendering, input, movement, shooting, effects, sound |
+| `shared/map.js` | The Citadel map grid, collision boxes, raycasts |
+| `shared/config.js` | Weapon classes, player physics |
+| `shared/sim.js` | Match logic, hit validation, bots (runs on the server or in the browser) |
+| `server.js` | Node HTTP + WebSocket server |

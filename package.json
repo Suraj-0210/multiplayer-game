@@ -1,0 +1,10 @@
+{
+  "name": "bitfront",
+  "version": "1.0.0",
+  "description": "Krunker-style browser FPS with an original tactical map. Multiplayer over WebSockets, bots fill empty slots.",
+  "type": "module",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" },
+  "dependencies": { "ws": "^8.18.0" }
+}
