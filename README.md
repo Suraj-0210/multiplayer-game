@@ -6,7 +6,11 @@ A fast, Krunker-style multiplayer browser FPS built with [three.js](https://thre
 - **Movement:** bunny hopping, air strafing, crouch and slide.
 - **Classes:** Rifle, Sniper (with scope), SMG, Shotgun.
 - **Game rules:** free-for-all, first to 30 kills or the most kills in 6 minutes wins. Respawns, spawn protection, health regen, killfeed, scoreboard (Tab), chat (Enter), minimap.
-- **Bots** fill the lobby when fewer than 6 people are playing.
+- **Real multiplayer:** up to 12 players per match. When a public match fills up, a new one opens automatically.
+- **Private matches:** click *Create private match* (with or without bots) and share the invite link or room code with friends.
+- **Smooth netcode:** other players are interpolated between server snapshots, hits are lag-compensated (the server rewinds targets to what the shooter saw), and shots through walls or fake hits are rejected. Ping is shown in the HUD and on the scoreboard.
+- **Directional sound:** gunshots and enemy footsteps are panned left/right so you can hear where people are.
+- **Bots** fill public lobbies when fewer than 6 people are playing.
 - **Offline practice:** if no server is reachable (e.g. GitHub Pages or `?offline`), the game runs the match in your browser against bots.
 
 ## Run locally
@@ -14,7 +18,7 @@ A fast, Krunker-style multiplayer browser FPS built with [three.js](https://thre
 npm install
 npm start          # http://localhost:3000
 ```
-Open it in two browser tabs to play against yourself.
+Open it in two browser tabs to play against yourself. `GET /stats` shows how many players are online.
 
 ## Deploy on Render (multiplayer)
 1. Render dashboard → **New +** → **Web Service** → pick this repo.

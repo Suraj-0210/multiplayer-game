@@ -90,6 +90,16 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--acc);outline-of
 .ghost{font:600 16px Rubik;background:#2a3040;color:#fff;border:0;border-radius:10px;padding:10px 18px;min-height:44px;cursor:pointer}
 .settings{display:grid;grid-template-columns:auto minmax(0,1fr) 3em;gap:8px 12px;align-items:center;margin-top:14px;font-size:14px}
 .settings input{width:100%;accent-color:var(--acc)}
+#sub{position:fixed;top:62px;left:50%;transform:translateX(-50%);font-size:13px;display:flex;gap:10px;white-space:nowrap}
+#roomLbl{color:var(--acc)}#ping.bad{color:var(--red)}
+.rooms{margin-top:14px;padding:12px;border-radius:12px;background:#0c0f16;border:1px solid #262c3a}
+.rooms .row{gap:10px}#onlineCt{font-size:14px;opacity:.85;flex:1 1 100%}
+.chk{display:flex;align-items:center;gap:6px;font-size:14px;cursor:pointer}.chk input{width:18px;height:18px;accent-color:var(--acc)}
+.joinRow{display:flex;gap:8px;margin-left:auto}
+#codeIn{min-height:44px;font-size:16px;width:8.5em;flex:none;text-transform:uppercase;padding:8px 10px}
+#roomInfo{font-size:14px;margin-top:10px;display:none;align-items:center;gap:10px;flex-wrap:wrap}
+#roomInfo b{color:var(--acc);font-size:18px;letter-spacing:2px}
+#roomInfo code{background:#1a2030;padding:4px 8px;border-radius:6px;font-size:13px;user-select:text;-webkit-user-select:text;overflow-wrap:anywhere}
 #status{font-size:14px;margin-left:auto;opacity:.85}#status i{display:inline-block;width:9px;height:9px;border-radius:50%;background:#888;margin-right:6px}
 #status.on i{background:#4ade80}#status.off i{background:#f59e0b}
 .keys{font-size:13px;opacity:.7;margin-top:14px;line-height:1.7}
@@ -114,6 +124,7 @@ tr.me td{color:var(--acc)}
   <div id="hitm"><i style="transform:rotate(45deg)"></i><i style="transform:rotate(135deg)"></i><i style="transform:rotate(225deg)"></i><i style="transform:rotate(315deg)"></i></div>
   <div id="mapBox"><canvas id="mini" width="200" height="150"></canvas><div id="area" class="big sh"></div></div>
   <div id="timer" class="big sh">6:00</div>
+  <div id="sub" class="sh"><span id="roomLbl"></span><span id="ping"></span></div>
   <div id="feed"></div>
   <div id="lead"></div>
   <div id="chat"></div>
@@ -131,6 +142,15 @@ tr.me td{color:var(--acc)}
     <div class="row"><h1>BIT<span>FRONT</span></h1><div id="status"><i></i><span>Connecting…</span></div></div>
     <p class="sub">Free-for-all on <b>Citadel</b>: two sites, one mid, no mercy. First to 30 kills or most kills in 6 minutes wins.</p>
     <div class="row"><input type="text" id="name" maxlength="16" placeholder="Your name" aria-label="Your name"><button class="play" id="playBtn">PLAY</button></div>
+    <div class="rooms" id="rooms">
+      <div class="row">
+        <span id="onlineCt">Public match</span>
+        <button class="ghost" id="createBtn" type="button">Create private match</button>
+        <label class="chk"><input type="checkbox" id="botsChk" checked> with bots</label>
+        <span class="joinRow"><input type="text" id="codeIn" maxlength="8" placeholder="Room code" aria-label="Room code"><button class="ghost" id="joinBtn" type="button">Join</button></span>
+      </div>
+      <div id="roomInfo"></div>
+    </div>
     <div class="classes" id="classes"></div>
     <div class="settings">
       <label for="sens">Mouse sensitivity</label><input type="range" id="sens" min="0.2" max="3" step="0.05"><span id="sensV"></span>
@@ -141,7 +161,7 @@ tr.me td{color:var(--acc)}
     <div class="keys"><kbd>WASD</kbd> move · <kbd>Space</kbd> jump (hold to bunny hop) · <kbd>Shift</kbd>/<kbd>C</kbd> crouch, slide while running · <kbd>LMB</kbd> shoot · <kbd>RMB</kbd> aim · <kbd>R</kbd> reload · <kbd>Tab</kbd> scores · <kbd>Enter</kbd> chat · <kbd>Esc</kbd> menu</div>
   </div>
 </div>
-<div class="screen" id="board"><div class="panel"><h2>Scoreboard</h2><table><thead><tr><th>#</th><th>Player</th><th>Class</th><th class="n">K</th><th class="n">D</th><th class="n">Score</th></tr></thead><tbody id="boardBody"></tbody></table></div></div>
+<div class="screen" id="board"><div class="panel"><h2>Scoreboard</h2><table><thead><tr><th>#</th><th>Player</th><th>Class</th><th class="n">K</th><th class="n">D</th><th class="n">Score</th><th class="n">Ping</th></tr></thead><tbody id="boardBody"></tbody></table></div></div>
 <div class="screen" id="endS"><div class="panel"><h2 id="endTitle">Match over</h2><p id="endSub" class="sub"></p><table><thead><tr><th>#</th><th>Player</th><th class="n">K</th><th class="n">D</th><th class="n">Score</th></tr></thead><tbody id="endBody"></tbody></table></div></div>
 <div class="screen" id="discon"><div class="panel" style="text-align:center"><h2 class="big">Disconnected</h2><p class="sub">Lost connection to the server.</p><button class="play" onclick="location.reload()">Reconnect</button></div></div>
 

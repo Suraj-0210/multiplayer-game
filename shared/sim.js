@@ -57,7 +57,7 @@ export class Game {
     const p = {
       id: this.nextId++, name, cls: CLASSES[cls] ? cls : 'rifle', send, bot,
       p: [0, 0, 0], v: [0, 0, 0], yaw: 0, pitch: 0, crouch: false, alive: false, hp: 100,
-      kills: 0, deaths: 0, score: 0, streak: 0, lastHurt: 0, respawnAt: 0, lastShot: -1e9, spawnT: 0, hist: [],
+      kills: 0, deaths: 0, score: 0, streak: 0, lastHurt: 0, respawnAt: 0, lastShot: -1e9, spawnT: 0, hist: [], ping: 0,
       ai: bot ? { path: [], pathT: 0, target: null, seenT: 0, strafe: 1, strafeT: 0, jumpT: rnd(1, 4), grounded: true, wander: null } : null,
     };
     this.players.set(p.id, p);
@@ -78,7 +78,7 @@ export class Game {
   // ---------- messaging ----------
   send(p, msg) { if (p.send) try { p.send(msg); } catch { } }
   broadcast(msg, except) { for (const p of this.players.values()) if (p.id !== except) this.send(p, msg); }
-  roster() { return [...this.players.values()].map(p => ({ id: p.id, name: p.name, cls: p.cls, k: p.kills, d: p.deaths, s: p.score, bot: p.bot })); }
+  roster() { return [...this.players.values()].map(p => ({ id: p.id, name: p.name, cls: p.cls, k: p.kills, d: p.deaths, s: p.score, bot: p.bot, ping: p.ping })); }
   sendRoster() { this.broadcast({ t: 'roster', list: this.roster() }); }
 
   message(id, m) {
@@ -90,8 +90,10 @@ export class Game {
       const last = p.hist[p.hist.length - 1];
       if (last && dist3(np, last.p) > (t - last.t) * 40 + 3) { this.send(p, { t: 'spawn', p: p.p, yaw: p.yaw }); return; }
       p.p = np; p.yaw = +m.y || 0; p.pitch = +m.x || 0; p.crouch = !!m.c;
-      p.hist.push({ t, p: np.slice(), c: p.crouch }); while (p.hist.length && t - p.hist[0].t > .6) p.hist.shift();
-    } else if (m.t === 'shot' && p.alive && this.phase === 'play') this.onShot(p, m);
+      p.hist.push({ t, p: np.slice(), c: p.crouch }); while (p.hist.length && t - p.hist[0].t > 1) p.hist.shift();
+    } else if (m.t === 'ping') this.send(p, { t: 'pong', c: m.c, s: now() });
+    else if (m.t === 'rtt') p.ping = Math.max(0, Math.min(999, Math.round(+m.ms || 0)));
+    else if (m.t === 'shot' && p.alive && this.phase === 'play') this.onShot(p, m);
     else if (m.t === 'cls' && CLASSES[m.cls]) { p.cls = m.cls; this.sendRoster(); }
     else if (m.t === 'chat') { const s = String(m.m || '').slice(0, 120).trim(); if (s) this.broadcast({ t: 'chat', n: p.name, m: s }); }
     else if (m.t === 'name') { const n = clean(m.name); if (n) { p.name = n; this.sendRoster(); } }
@@ -102,6 +104,7 @@ export class Game {
     if (t - p.lastShot < 60 / c.rpm * 0.8) return;           // fire-rate check
     p.lastShot = t; p.spawnT = 0;   // shooting ends spawn protection
     const o = (m.o || []).map(Number), dirs = (m.d || []).slice(0, c.pellets);
+    const rt = isFinite(+m.rt) ? Math.min(t, Math.max(t - .5, +m.rt)) : t - .1;
     const eye = [p.p[0], p.p[1] + eyeHeight(p.crouch), p.p[2]];
     if (o.length !== 3 || o.some(n => !isFinite(n)) || dist3(o, eye) > 2) return;
     // relay tracers to others
@@ -112,12 +115,12 @@ export class Game {
       if (!tgt || !tgt.alive || tgt === p || !Array.isArray(d)) continue;
       const dn = d.map(Number), L = Math.hypot(...dn); if (!L) continue;
       const dir = dn.map(x => x / L);
-      // validate: ray must pass near one of the target's recent positions, and not through walls
+      // lag compensation: rewind the target to where the shooter saw it (their render time), then check the ray
       const wall = rayWorld(o, dir, 300), wallT = wall ? wall.t : 300;
       let ok = false, distHit = 0;
-      const samples = tgt.hist.length ? tgt.hist : [{ p: tgt.p, c: tgt.crouch }];
+      const samples = [rt - .07, rt, rt + .07].map(tm => this.posAt(tgt, tm));
       for (const s of samples) {
-        const hb = hitboxes(s.p, s.c), mn = hb.body[0].map(v => v - .6), mx = hb.head[1].map(v => v + .6);
+        const hb = hitboxes(s.p, s.c), mn = hb.body[0].map(v => v - .3), mx = hb.head[1].map(v => v + .3);
         const tt = rayBox(o, dir, mn, mx, wallT + .5);
         if (tt >= 0) { ok = true; distHit = tt; break; }
       }
@@ -128,6 +131,19 @@ export class Game {
     }
     for (const [tgt, { dmg, head }] of dmgBy) this.damage(p, tgt, dmg, head);
   }
+
+  // Interpolated position of a player at server time tm, from their movement history
+  posAt(pl, tm) {
+    const h = pl.hist;
+    if (!h.length) return { p: pl.p, c: pl.crouch };
+    if (tm <= h[0].t) return h[0];
+    for (let i = 1; i < h.length; i++) if (h[i].t >= tm) {
+      const a = h[i - 1], b = h[i], k = (tm - a.t) / ((b.t - a.t) || 1);
+      return { p: a.p.map((v, j) => v + (b.p[j] - v) * k), c: b.c };
+    }
+    return h[h.length - 1];
+  }
+  get humans() { let n = 0; for (const p of this.players.values()) if (!p.bot) n++; return n; }
 
   damage(att, tgt, dmg, head) {
     if (!tgt.alive || this.phase !== 'play' || now() - tgt.spawnT < 1.5) return;   // spawn protection
@@ -190,8 +206,9 @@ export class Game {
     if (this.snapT >= 1 / 20) {
       this.snapT = 0;
       const ps = [...this.players.values()].map(p => [p.id, +p.p[0].toFixed(2), +p.p[1].toFixed(2), +p.p[2].toFixed(2), +p.yaw.toFixed(2), +p.pitch.toFixed(2), p.crouch ? 1 : 0, p.alive ? 1 : 0, Math.round(p.hp), p.cls]);
-      this.broadcast({ t: 'snap', ps, tl: Math.max(0, this.endsAt - t), ph: this.phase });
+      this.broadcast({ t: 'snap', ps, ts: t, tl: Math.max(0, this.endsAt - t), ph: this.phase });
     }
+    this.rosterT += dt; if (this.rosterT > 2) { this.rosterT = 0; this.sendRoster(); }
   }
 
   // ---------- bots ----------
@@ -257,6 +274,6 @@ export class Game {
     const before = b.p.slice();
     ai.grounded = moveBody(b.p, b.v, dt, false, ai.grounded).grounded;
     if (wl && dist3(before, b.p) < speed * dt * .2) { ai.path = []; ai.pathT = 0; }
-    b.hist.push({ t, p: b.p.slice(), c: false }); while (b.hist.length && t - b.hist[0].t > .6) b.hist.shift();
+    b.hist.push({ t, p: b.p.slice(), c: false }); while (b.hist.length && t - b.hist[0].t > 1) b.hist.shift();
   }
 }

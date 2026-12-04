@@ -159,25 +159,31 @@ function initAudio() {
   } catch { AC = null; }
 }
 const SHOT_SND = { rifle: [1700, .16, .55], sniper: [900, .45, .8], smg: [2400, .1, .45], shotgun: [650, .38, .85] };
-function sndShot(cls, vol = 1) {
+function panTo(p) {   // -1 (left) .. 1 (right) relative to where I'm looking
+  const a = Math.atan2(p[0] - me.p[0], p[2] - me.p[2]) - Math.atan2(-Math.sin(me.yaw), -Math.cos(me.yaw));
+  return clamp(-Math.sin(a), -1, 1) * .85;
+}
+function out(pan) { if (!pan || !AC.createStereoPanner) return master; const sp = AC.createStereoPanner(); sp.pan.value = pan; sp.connect(master); return sp; }
+function sndShot(cls, vol = 1, pan = 0) {
   if (!AC || vol < .02) return;
+  const dest = out(pan);
   const [f, dur, v] = SHOT_SND[cls] || SHOT_SND.rifle, t = AC.currentTime;
   const src = AC.createBufferSource(); src.buffer = noiseBuf; src.playbackRate.value = .9 + Math.random() * .2;
   const flt = AC.createBiquadFilter(); flt.type = 'lowpass'; flt.frequency.setValueAtTime(f * 2, t); flt.frequency.exponentialRampToValueAtTime(f * .3, t + dur);
   const gn = AC.createGain(); gn.gain.setValueAtTime(v * vol, t); gn.gain.exponentialRampToValueAtTime(.001, t + dur);
-  src.connect(flt).connect(gn).connect(master); src.start(t); src.stop(t + dur);
+  src.connect(flt).connect(gn).connect(dest); src.start(t); src.stop(t + dur);
   const o = AC.createOscillator(), og = AC.createGain(); o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(40, t + .12);
-  og.gain.setValueAtTime(.5 * vol, t); og.gain.exponentialRampToValueAtTime(.001, t + .14); o.connect(og).connect(master); o.start(t); o.stop(t + .15);
+  og.gain.setValueAtTime(.5 * vol, t); og.gain.exponentialRampToValueAtTime(.001, t + .14); o.connect(og).connect(dest); o.start(t); o.stop(t + .15);
 }
 function tone(freq, dur, type = 'square', vol = .15, delay = 0) {
   if (!AC) return; const t = AC.currentTime + delay, o = AC.createOscillator(), g = AC.createGain();
   o.type = type; o.frequency.value = freq; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur);
   o.connect(g).connect(master); o.start(t); o.stop(t + dur + .02);
 }
-function sndNoise(freq, dur, vol) {
-  if (!AC) return; const t = AC.currentTime, s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain();
+function sndNoise(freq, dur, vol, pan = 0) {
+  if (!AC || vol < .01) return; const t = AC.currentTime, s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain();
   s.buffer = noiseBuf; f.type = 'lowpass'; f.frequency.value = freq; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur);
-  s.connect(f).connect(g).connect(master); s.start(t, Math.random() * .5); s.stop(t + dur);
+  s.connect(f).connect(g).connect(out(pan)); s.start(t, Math.random() * .5); s.stop(t + dur);
 }
 
 // ======================= avatars (other players) =======================
@@ -263,6 +269,9 @@ const me = { id: 0, p: [0, 0, 0], v: [0, 0, 0], yaw: 0, pitch: 0, crouch: false,
   cls: S.cls, ammo: CLASSES[S.cls].mag, reloadT: 0, nextFire: 0, triggerHeld: false, ads: 0, recoil: 0, bloom: 0, stepD: 0, kick: 0 };
 const remotes = new Map();
 let roster = [], timeLeft = 360, phase = 'play', inGame = false, chatOpen = false, boardOpen = false;
+let clockOff = null, pings = [], pingMs = 0, roomCode = '', roomPriv = false;
+const INTERP = .1;   // render other players 100 ms in the past for smooth movement
+const serverNow = () => performance.now() / 1000 + (clockOff ?? 0);
 const keys = {}; let mouseL = false, mouseR = false;
 
 // ======================= networking =======================
@@ -285,6 +294,8 @@ connect().then(ok => {
   const st = $('status');
   st.className = ok ? 'on' : 'off';
   st.querySelector('span').textContent = ok ? 'Online server' : 'Offline practice vs bots';
+  if (!ok) { $('rooms').style.display = 'none'; }
+  else pollStats();
   if (ok) {
     ws.onmessage = e => { try { handle(JSON.parse(e.data)); } catch (err) { console.error(err); } };
     ws.onclose = () => { if (inGame) { document.exitPointerLock?.(); $('discon').classList.add('on'); } online = false; };
@@ -302,21 +313,30 @@ async function startLocal() {
 function handle(m) {
   switch (m.t) {
     case 'welcome': me.id = m.id; timeLeft = m.endsAt; break;
+    case 'room': roomCode = m.code; roomPriv = m.priv; showRoom(); break;
+    case 'pong': {
+      const t = performance.now() / 1000, rtt = t - m.c;
+      pings.push(rtt); if (pings.length > 5) pings.shift();
+      if (rtt <= Math.min(...pings) + .005) clockOff = m.s + rtt / 2 - t;   // trust the fastest round trip
+      pingMs = Math.round(Math.min(...pings) * 1000); send({ t: 'rtt', ms: pingMs }); break;
+    }
     case 'spawn':
       me.p = m.p.slice(); me.v = [0, 0, 0]; me.yaw = m.yaw; me.pitch = 0; me.hp = m.hp ?? 100; me.alive = true;
       me.ammo = CLASSES[me.cls].mag; me.reloadT = 0; me.slideT = 0; me.crouch = false;
       $('death').style.display = 'none'; break;
     case 'snap': {
       timeLeft = m.tl; phase = m.ph;
+      const ts = m.ts ?? performance.now() / 1000;
+      if (clockOff === null) clockOff = ts - performance.now() / 1000 - .05;
       const seen = new Set();
       for (const [id, x, y, z, yaw, pitch, c, alive, hp, cls] of m.ps) {
         if (id === me.id) { me.hp = hp; continue; }
         seen.add(id);
         let r = remotes.get(id);
         const name = roster.find(p => p.id === id)?.name || '…';
-        if (!r || r.cls !== cls || r.name !== name) { if (r) scene.remove(r.av.g); r = { av: makeAvatar(id, name, cls), cur: [x, y, z], tgt: [x, y, z], yaw, pitch, crouch: !!c, alive: !!alive, cls, name, walk: 0 }; remotes.set(id, r); }
-        r.tgt = [x, y, z]; r.yaw = yaw; r.pitch = pitch; r.crouch = !!c;
-        if (!r.alive && alive) r.cur = [x, y, z];
+        if (!r || r.cls !== cls || r.name !== name) { if (r) scene.remove(r.av.g); r = { av: makeAvatar(id, name, cls), cur: [x, y, z], buf: [], yaw, pitch, crouch: !!c, alive: !!alive, cls, name, walk: 0, stepPh: 0 }; remotes.set(id, r); }
+        if (!r.alive && alive) { r.buf = []; r.cur = [x, y, z]; }   // respawned: don't slide across the map
+        r.buf.push({ ts, p: [x, y, z], yaw, pitch, c: !!c }); if (r.buf.length > 30) r.buf.shift();
         r.alive = !!alive; r.hp = hp;
       }
       for (const [id, r] of remotes) if (!seen.has(id)) { scene.remove(r.av.g); remotes.delete(id); }
@@ -328,7 +348,7 @@ function handle(m) {
       const o = [r.cur[0], r.cur[1] + (r.crouch ? 1.0 : 1.4), r.cur[2]];
       for (const e of m.e || []) tracer(o, e, '#ffd36b');
       const d = Math.hypot(o[0] - me.p[0], o[2] - me.p[2]);
-      sndShot(r.cls, clamp(1 - d / 90, 0, 1) * .8);
+      sndShot(r.cls, clamp(1 - d / 90, 0, 1) * .8, panTo(o));
       break;
     }
     case 'hit':
@@ -388,7 +408,9 @@ function fillTable(tb, list, withCls = true) {
     const tr = el('tr', p.id === me.id ? 'me' : '');
     tr.append(el('td', '', i + 1), el('td', '', p.name + (p.bot ? ' (bot)' : '')));
     if (withCls) tr.append(el('td', '', CLASSES[p.cls]?.name || ''));
-    tr.append(el('td', 'n', p.k), el('td', 'n', p.d), el('td', 'n', p.s)); return tr;
+    tr.append(el('td', 'n', p.k), el('td', 'n', p.d), el('td', 'n', p.s));
+    if (withCls) tr.append(el('td', 'n', p.bot ? 'BOT' : local ? '-' : (p.ping || 0)));
+    return tr;
   }));
 }
 function renderBoard() { fillTable($('boardBody'), roster); }
@@ -399,6 +421,7 @@ function updateHud(dt) {
   if (hudT <= 0) {
     hudT = .1;
     $('timer').textContent = fmtT(timeLeft);
+    $('ping').textContent = local ? 'Offline' : `${pingMs} ms`; $('ping').className = pingMs > 150 ? 'bad' : '';
     const hp = Math.max(0, Math.round(me.hp)); $('hpNum').textContent = hp;
     const bar = $('hpBar').firstElementChild; bar.style.width = hp + '%'; bar.className = hp < 35 ? 'low' : '';
     $('ammo').replaceChildren(document.createTextNode(me.ammo), el('small', '', ` / ${c.mag}`));
@@ -483,13 +506,46 @@ $('playBtn').onclick = async () => {
     S.name = $('name').value.trim().slice(0, 16) || 'Player' + Math.floor(Math.random() * 900 + 100); saveS();
     me.cls = S.cls; buildGun(me.cls);
     $('playBtn').disabled = true; $('playBtn').textContent = 'JOINING…';
-    if (online) send({ t: 'join', name: S.name, cls: S.cls });
+    if (online) send({ t: 'join', name: S.name, cls: S.cls, room: joinCode, bots: joinBots });
     else await startLocal();
     inGame = true; $('hud').classList.add('on'); $('playBtn').disabled = false;
   }
   $('menu').classList.remove('on'); lock();
 };
 $('name').addEventListener('keydown', e => { if (e.code === 'Enter') $('playBtn').click(); e.stopPropagation(); });
+
+// ======================= rooms (private matches) =======================
+const qs = new URLSearchParams(location.search);
+let joinCode = (qs.get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8), joinBots = qs.get('bots') !== '0';
+$('botsChk').checked = joinBots;
+const inviteUrl = () => `${location.origin}${location.pathname}?room=${roomCode || joinCode}${joinBots ? '' : '&bots=0'}`;
+function setRoom(code, bots) {
+  joinCode = code; joinBots = bots;
+  if (inGame) { location.href = inviteUrl(); return; }        // switching rooms mid-game: reload into the new room
+  history.replaceState(null, '', code ? `?room=${code}${bots ? '' : '&bots=0'}` : location.pathname);
+  showRoom();
+}
+function showRoom() {
+  const code = roomCode && roomPriv ? roomCode : joinCode;
+  const info = $('roomInfo');
+  $('roomLbl').textContent = roomPriv ? `Room ${roomCode}` : (inGame && !local ? 'Public match' : '');
+  if (!code) { info.style.display = 'none'; $('playBtn').textContent = inGame ? 'RESUME' : 'PLAY'; return; }
+  const link = inviteUrl(), copy = el('button', 'ghost', 'Copy invite link'); copy.type = 'button';
+  copy.onclick = () => { navigator.clipboard?.writeText(link).then(() => copy.textContent = 'Copied!', () => copy.textContent = 'Copy the link shown'); };
+  const leave = el('button', 'ghost', 'Back to public'); leave.type = 'button'; leave.onclick = () => setRoom('', true);
+  info.replaceChildren(document.createTextNode('Private room'), el('b', '', code), el('code', '', link), copy, leave);
+  info.style.display = 'flex';
+  if (!inGame) $('playBtn').textContent = 'PLAY PRIVATE';
+}
+$('createBtn').onclick = () => { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; setRoom(Array.from({ length: 5 }, () => A[Math.floor(Math.random() * A.length)]).join(''), $('botsChk').checked); };
+$('joinBtn').onclick = () => { const c = $('codeIn').value.toUpperCase().replace(/[^A-Z0-9]/g, ''); if (c) setRoom(c, true); };
+$('codeIn').addEventListener('keydown', e => { if (e.code === 'Enter') $('joinBtn').click(); e.stopPropagation(); });
+showRoom();
+async function pollStats() {
+  if (!online || inGame) return;
+  try { const st = await (await fetch('/stats', { cache: 'no-store' })).json(); $('onlineCt').textContent = `${st.online} player${st.online === 1 ? '' : 's'} online right now · ${st.public} in public matches · up to ${st.maxPerLobby} per match`; } catch { }
+}
+setInterval(pollStats, 5000);
 
 // ======================= player update =======================
 const fwd = new THREE.Vector3(), rightV = new THREE.Vector3(), upV = new THREE.Vector3();
@@ -579,7 +635,7 @@ function fire(c) {
     else if (wh) { bulletHole(wh); sparks(wh.p, '#d8cfb8', 3); }
     if (!scoped || i === 0) tracer(scoped ? [o.x, o.y - .15, o.z] : mz.toArray(), end);
   }
-  send({ t: 'shot', o: o.toArray().map(v => +v.toFixed(3)), d: dirs, e: ends, h: hits });
+  send({ t: 'shot', o: o.toArray().map(v => +v.toFixed(3)), d: dirs, e: ends, h: hits, rt: +(serverNow() - INTERP).toFixed(3) });
   sndShot(me.cls, 1);
   me.pitch = Math.min(1.55, me.pitch + c.recoil * (1 - me.ads * .4));
   me.yaw += (Math.random() - .5) * c.recoil * .4;
@@ -594,8 +650,15 @@ function updateRemotes(dt) {
   for (const r of remotes.values()) {
     const a = r.av; a.g.visible = r.alive;
     if (!r.alive) continue;
-    const k = 1 - Math.exp(-dt * 16), prev = r.cur.slice();
-    for (let i = 0; i < 3; i++) r.cur[i] += (r.tgt[i] - r.cur[i]) * k;
+    const prev = r.cur.slice(), rt = serverNow() - INTERP, b = r.buf;
+    if (b.length) {
+      let s0 = b[0], s1 = b[b.length - 1];
+      for (let i = b.length - 1; i > 0; i--) if (b[i - 1].ts <= rt) { s0 = b[i - 1]; s1 = b[i]; break; }
+      const k = rt <= s0.ts ? 0 : rt >= s1.ts ? 1 : (rt - s0.ts) / ((s1.ts - s0.ts) || 1);
+      for (let i = 0; i < 3; i++) r.cur[i] = s0.p[i] + (s1.p[i] - s0.p[i]) * k;
+      let dyaw = s1.yaw - s0.yaw; dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw));
+      r.yaw = s0.yaw + dyaw * k; r.pitch = s0.pitch + (s1.pitch - s0.pitch) * k; r.crouch = k < .5 ? s0.c : s1.c;
+    }
     a.g.position.set(...r.cur);
     let dy = r.yaw - a.body.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); a.body.rotation.y += dy * Math.min(1, dt * 18);
     a.arms.rotation.x = r.pitch; a.head.rotation.x = r.pitch * .6;
@@ -604,11 +667,14 @@ function updateRemotes(dt) {
     const v = Math.hypot(r.cur[0] - prev[0], r.cur[2] - prev[2]) / dt;
     r.walk += v * dt * 2.2; const sw = v > .5 ? Math.sin(r.walk) * .6 : 0;
     a.legL.rotation.x = sw; a.legR.rotation.x = -sw;
+    // enemy footsteps you can hear (louder when close, panned left/right)
+    const ph = Math.floor(r.walk / Math.PI);
+    if (ph !== r.stepPh) { r.stepPh = ph; const d = Math.hypot(r.cur[0] - me.p[0], r.cur[2] - me.p[2]); if (v > 3 && !r.crouch && d < 28 && inGame) sndNoise(650, .05, .14 * (1 - d / 28), panTo(r.cur)); }
   }
 }
 
 // ======================= main loop =======================
-const clock = new THREE.Clock(); let netT = 0, bobT = 0, menuT = 0;
+const clock = new THREE.Clock(); let netT = 0, bobT = 0, menuT = 0, pingT = 0;
 function loop() {
   const dt = Math.min(clock.getDelta(), 1 / 20);
   while (inbox.length) handle(inbox.shift());
@@ -617,6 +683,7 @@ function loop() {
     netT += dt;
     if (me.alive && netT > 1 / 30) { netT = 0; send({ t: 'st', p: me.p.map(v => +v.toFixed(3)), y: +me.yaw.toFixed(3), x: +me.pitch.toFixed(3), c: me.crouch ? 1 : 0 }); }
     timeLeft = Math.max(0, timeLeft - dt);
+    pingT -= dt; if (pingT <= 0) { pingT = 2; send({ t: 'ping', c: performance.now() / 1000 }); }
   }
   updateRemotes(dt);
   // effects
